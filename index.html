@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Регистрация на тест</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f0f2f5;
+    margin: 0;
+    padding: 20px;
+    color: #1a1a1a;
+  }
+  .container {
+    max-width: 640px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 12px;
+    padding: 28px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  .subtitle { color: #666; font-size: 14px; margin-bottom: 20px; }
+  .period-badge {
+    display: inline-block;
+    background: #e8f0fe;
+    color: #1a56db;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 20px;
+  }
+  .counter {
+    font-size: 14px;
+    color: #444;
+    margin-bottom: 16px;
+    padding: 10px 14px;
+    background: #f8f9fa;
+    border-radius: 8px;
+  }
+  .counter.full { background: #fdecea; color: #b3261e; }
+  form { display: grid; gap: 12px; }
+  label { font-size: 13px; font-weight: 500; color: #333; }
+  select, input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 15px;
+    margin-top: 4px;
+    background: #fff;
+  }
+  select:focus, input:focus { outline: 2px solid #1a56db; border-color: transparent; }
+  button {
+    padding: 12px;
+    background: #1a56db;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 6px;
+  }
+  button:hover:not(:disabled) { background: #1447b8; }
+  button:disabled { background: #a0a0a0; cursor: not-allowed; }
+  .msg { font-size: 14px; padding: 10px 14px; border-radius: 8px; margin-top: 12px; }
+  .msg.ok { background: #e6f4ea; color: #137333; }
+  .msg.err { background: #fdecea; color: #b3261e; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Регистрация на сдачу теста</h1>
+  <div class="subtitle">Выберите дату и время из доступных</div>
+  <div class="period-badge" id="periodBadge">Период: загрузка...</div>
+
+  <div class="counter" id="counter">Свободно мест: загрузка...</div>
+
+  <form id="form">
+    <div>
+      <label for="date">Дата</label>
+      <select id="date" required></select>
+    </div>
+    <div>
+      <label for="time">Время</label>
+      <select id="time" required></select>
+    </div>
+    <div>
+      <label for="name">ФИО</label>
+      <input id="name" type="text" required placeholder="Иванов Иван Иванович">
+    </div>
+    <div>
+      <label for="email">Email</label>
+      <input id="email" type="email" required placeholder="you@example.com">
+    </div>
+    <button type="submit" id="submitBtn">Зарегистрироваться</button>
+  </form>
+
+  <div id="msg"></div>
+</div>
+
+<script>
+// ⚠️ ЗАМЕНИТЕ на URL вашего веб-приложения Apps Script
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbweyGJeXWM3sL78_OmqqIi_3Ml8YVHm3T505xzsuWGxzKHT4Gw9cXVMYYtg9w7gWoO7Dg/exec'
+
+const MAX_PER_SLOT = 20;
+const TIMES = ['09:00','12:10','15:30'];
+
+// Фиксированный период: с 11.01.2027 по 30.01.2027 (включительно)
+const START_DATE = new Date(2027, 0, 11); // месяц 0 = январь
+const END_DATE   = new Date(2027, 0, 30);
+
+function generateDates() {
+  const dates = [];
+  const d = new Date(START_DATE);
+  while (d <= END_DATE) {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const iso = `${yyyy}-${mm}-${dd}`;
+    const label = d.toLocaleDateString('ru-RU', {
+      weekday: 'short', day: 'numeric', month: 'long'
+    });
+    dates.push({ iso, label });
+    d.setDate(d.getDate() + 1);
+  }
+  return dates;
+}
+
+const dates = generateDates();
+let counts = {};
+
+function getKey(date, time) { return date + '|' + time; }
+
+function updateCounter() {
+  const date = document.getElementById('date').value;
+  const time = document.getElementById('time').value;
+  const counter = document.getElementById('counter');
+  const submitBtn = document.getElementById('submitBtn');
+
+  if (!date || !time) {
+    counter.textContent = 'Выберите дату и время';
+    counter.className = 'counter';
+    submitBtn.disabled = false;
+    return;
+  }
+
+  const occupied = counts[getKey(date, time)] || 0;
+  const free = MAX_PER_SLOT - occupied;
+
+  counter.textContent = `Свободно мест: ${free} из ${MAX_PER_SLOT}`;
+  counter.className = 'counter' + (free <= 0 ? ' full' : '');
+  submitBtn.disabled = free <= 0;
+}
+
+async function loadCounts() {
+  try {
+    const res = await fetch(SCRIPT_URL);
+    counts = await res.json();
+  } catch (e) {
+    counts = {};
+  }
+  updateCounter();
+}
+
+function initForm() {
+  const dateSelect = document.getElementById('date');
+  const timeSelect = document.getElementById('time');
+
+  dates.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d.iso;
+    opt.textContent = d.label;
+    dateSelect.appendChild(opt);
+  });
+
+  TIMES.forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t;
+    opt.textContent = t;
+    timeSelect.appendChild(opt);
+  });
+
+  dateSelect.addEventListener('change', updateCounter);
+  timeSelect.addEventListener('change', updateCounter);
+
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  document.getElementById('periodBadge').textContent =
+    `Период: ${first.label} — ${last.label}`;
+
+  loadCounts();
+}
+
+document.getElementById('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  const submitBtn = document.getElementById('submitBtn');
+
+  const payload = {
+    date: document.getElementById('date').value,
+    time: document.getElementById('time').value,
+    name: document.getElementById('name').value.trim(),
+    email: document.getElementById('email').value.trim().toLowerCase()
+  };
+
+  if (!payload.date || !payload.time || !payload.name || !payload.email) {
+    msg.className = 'msg err';
+    msg.textContent = 'Заполните все поля';
+    return;
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Отправка...';
+  msg.className = '';
+  msg.textContent = '';
+
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await res.json();
+
+    if (result.ok) {
+      msg.className = 'msg ok';
+      msg.textContent = `Готово! Вы записаны на ${payload.date} в ${payload.time}. Осталось мест: ${result.remaining}`;
+      e.target.reset();
+      await loadCounts();
+    } else {
+      msg.className = 'msg err';
+      msg.textContent = result.error || 'Ошибка регистрации';
+    }
+  } catch (err) {
+    msg.className = 'msg err';
+    msg.textContent = 'Ошибка соединения. Попробуйте ещё раз.';
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Зарегистрироваться';
+    updateCounter();
+  }
+});
+
+initForm();
+</script>
+</body>
+</html>
