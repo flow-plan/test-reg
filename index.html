@@ -118,14 +118,18 @@ function generateDates() {
   const dates = [];
   const d = new Date(START_DATE);
   while (d <= END_DATE) {
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    const iso = `${yyyy}-${mm}-${dd}`;
-    const label = d.toLocaleDateString('ru-RU', {
-      weekday: 'short', day: 'numeric', month: 'long'
-    });
-    dates.push({ iso, label });
+    const dayOfWeek = d.getDay();
+    // 0 = воскресенье, 6 = суббота — пропускаем
+    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const iso = `${yyyy}-${mm}-${dd}`;
+      const label = d.toLocaleDateString('ru-RU', {
+        weekday: 'short', day: 'numeric', month: 'long'
+      });
+      dates.push({ iso, label });
+    }
     d.setDate(d.getDate() + 1);
   }
   return dates;
