@@ -202,8 +202,8 @@ function initForm() {
     timeSelect.appendChild(opt);
   });
 
-  dateSelect.addEventListener('change', updateCounter);
-  timeSelect.addEventListener('change', updateCounter);
+  dateSelect.addEventListener('change', loadCounts);
+  timeSelect.addEventListener('change', loadCounts);
 
   const first = dates[0];
   const last = dates[dates.length - 1];
