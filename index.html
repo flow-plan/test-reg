@@ -105,7 +105,7 @@
 
 <script>
 // ⚠️ ЗАМЕНИТЕ на актуальный URL вашего веб-приложения Apps Script (заканчивается на /exec)
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx5TCwVpK8gq7ICFzebO-C3chKSHtMAA2yXRzbDhaSweHUoW8ozPAFppCmBzP4W-0eONA/exec';
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxw_eNq44eEK9P3zcl7XJRYo6Huy5ZE-664tzGfL5Qv2XPGfUygvWGiqkaSXtb3KaRQPA/exec';
 
 const MAX_PER_SLOT = 20;
 const TIMES = ['09:00','12:10','15:30'];
@@ -161,28 +161,19 @@ function updateCounter() {
   submitBtn.disabled = free <= 0;
 }
 
-function loadCounts() {
-   return new Promise((resolve) => {
-    const cbName = 'cb_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
-    window[cbName] = (data) => {
-      counts = data || {};
-      updateCounter();
-      delete window[cbName];
-      script.remove();
-      resolve();
-    };
-    const script = document.createElement('script');
-    script.src = SCRIPT_URL + '?callback=' + cbName + '&t=' + Date.now();
-    script.onerror = () => {
-      counts = {};
-      updateCounter();
-      delete window[cbName];
-      script.remove();
-      resolve();
-    };
-    document.body.appendChild(script);
-  });
-};
+async function loadCounts() {
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ action: 'counts' })
+    });
+    counts = await res.json();
+  } catch (e) {
+    counts = {};
+  }
+  updateCounter();
+}
 
 function initForm() {
   const dateSelect = document.getElementById('date');
